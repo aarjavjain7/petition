@@ -30,6 +30,8 @@ textarea{min-height:70px;resize:vertical}
 button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px}
 button.p{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
 button:disabled{opacity:.5;cursor:default}
+.letter p{margin:0 0 10px}
+#cls{opacity:.75;cursor:not-allowed}
 .msg{margin-top:10px;font-size:.9rem}.err{color:var(--err)}
 .wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:560px}
@@ -74,7 +76,14 @@ button.p:hover:not(:disabled){transform:translateY(-1px) scale(1.03);box-shadow:
   <div class="eyebrow"><span class="dot"></span>Live · Student petition · Department of Soft Skills</div>
   <h1>Prepone the Soft Skills examination</h1>
   </div></div>
-  <p class="mute" style="margin:0">The examination is scheduled for <b>January 6, 2027</b>. Many students find this date too late and inconvenient, and request that the Department move it to an earlier date.</p>
+  <div class="mute letter" style="margin:0;line-height:1.65">
+    <p>Dear Sir/Madam,</p>
+    <p>This is a request to change the date of the Soft Skills examination, which is currently scheduled for <b>January 6, 2027</b>.</p>
+    <p>Many students feel that this date is considerably late and find it inconvenient. We therefore respectfully request that the examination be preponed to an earlier date, if possible.</p>
+    <p>An earlier date would help students plan their schedules better and reduce the stress caused by the long gap. We understand that scheduling involves several constraints, and we would be grateful if the Department could consider our request favourably.</p>
+    <p>We would be happy to discuss this further or provide any additional information if required.</p>
+    <p>Thank you for your time and consideration.</p>
+  </div>
 
   <section class="card">
     <div class="count"><b id="n">0</b><span>students have signed to prepone the exam</span></div>
@@ -90,14 +99,14 @@ button.p:hover:not(:disabled){transform:translateY(-1px) scale(1.03);box-shadow:
       <div><label for="name">Full name</label><input id="name" autocomplete="name"></div>
       <div><label for="enroll">Enrollment number</label><input id="enroll"></div>
       <div><label for="year">Year</label><select id="year"><option value="">Select</option><option>1st</option><option>2nd</option><option>3rd</option><option>4th</option></select></div>
-      <div><label for="cls">Class / Program (e.g. B.Tech CSE)</label><input id="cls"></div>
-      <div><label for="sec">Section</label><input id="sec"></div>
+      <div><label for="cls">Class / Program</label><input id="cls" value="BTECH CSE (AI)" readonly></div>
+      <div><label for="sec">Section</label><select id="sec"><option value="">Select</option><option>AI-A</option><option>AI-B</option><option>AI-C</option><option>AI-D</option></select></div>
       <div><label for="pref">Preferred date (optional)</label><input id="pref" placeholder="e.g. before Dec 30"></div>
       <div style="grid-column:1/-1"><label for="why">Reason (optional)</label><textarea id="why"></textarea></div>
     </div>
     <div class="row" style="margin-top:14px">
       <span class="mute">Signatures are not anonymous: your name and details are visible to everyone who opens this page.</span>
-      <span><button id="del" hidden>Withdraw</button> <button class="p" id="go" disabled>Sign petition</button></span>
+      <span><button id="del" hidden>Withdraw</button> <button class="p" id="go" type="button">Sign petition</button></span>
     </div>
     <div class="msg" id="msg"></div>
   </section>
@@ -132,15 +141,17 @@ function render(){
   $("del").hidden=!mine;
   txt($("go"),mine?"Update signature":"Sign petition");
   if(mine&&!$("name").dataset.f){$("name").dataset.f=1;
-    ["name","enroll","year","cls","sec","pref","why"].forEach(function(f){var k={sec:"sec"}[f]||f;var v=mine[f==="sec"?"sec":f];if(v!=null)$(f).value=v})}
+    ["name","enroll","year","sec","pref","why"].forEach(function(f){var k={sec:"sec"}[f]||f;var v=mine[f==="sec"?"sec":f];if(v!=null)$(f).value=v})}
 }
 function msg(t,e){var m=$("msg");m.textContent=t;m.className="msg"+(e?" err":"")}
 $("go").onclick=function(){
-  var d={name:$("name").value.trim(),enroll:$("enroll").value.trim().toUpperCase(),year:$("year").value,cls:$("cls").value.trim(),sec:$("sec").value.trim().toUpperCase(),pref:$("pref").value.trim(),why:$("why").value.trim()};
+  var d={name:$("name").value.trim(),enroll:$("enroll").value.trim().toUpperCase(),year:$("year").value,cls:"BTECH CSE (AI)",sec:$("sec").value.trim().toUpperCase(),pref:$("pref").value.trim(),why:$("why").value.trim()};
+  if(!db){msg("Signing only works when this page is opened from its claude.ai link. Please open that link and sign in.",1);return}
+  if(!uid){msg("Please sign in to claude.ai first, then reload this page.",1);return}
   if(!d.name||!d.enroll||!d.year||!d.cls||!d.sec){msg("Please fill in name, enrollment number, year, class and section.",1);return}
   if(rows.some(function(r){return r.enroll===d.enroll&&r.id!==uid})){msg("This enrollment number has already signed.",1);return}
   d.at=Date.now();$("go").disabled=true;
-  db.doc("signatures/"+uid).set(d).then(function(){msg("Thank you. Your signature is recorded.")},function(e){msg("Could not save: "+(e&&e.message||"permission denied")+". Ask the page owner for Contributor access.",1)}).then(function(){$("go").disabled=false});
+  db.doc("signatures/"+uid).set(d).then(function(){msg("Thank you. Your signature is recorded.")},function(e){msg("Could not save your signature ("+(e&&(e.code||e.message)||"permission denied")+"). Please reload the page, make sure you are signed in to claude.ai, and try again.",1)}).then(function(){$("go").disabled=false});
 };
 $("del").onclick=function(){db.doc("signatures/"+uid).delete().then(function(){msg("Your signature was withdrawn.")},function(e){msg("Could not withdraw.",1)})};
 $("csv").onclick=function(){
@@ -157,8 +168,8 @@ function boot(){
       uid=m.id;
       if(!uid){txt($("who"),"Sign in to claude.ai to sign this petition.");return}
       txt($("who"),"Signing as your verified account: "+(m.name||"signed-in user")+(m.email?" ("+m.email+")":"")+".");
-      $("go").disabled=false;render();
-    });
+      render();
+    },function(){txt($("who"),"Could not verify your account. Please reload and sign in to claude.ai.")});
     user.canEdit().then(function(ok){$("csv").hidden=!ok});
     db.collection("signatures").orderBy("at","desc").onSnapshot(function(s){
       rows=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});render()},
@@ -166,6 +177,7 @@ function boot(){
   });
   claude.use("downloads").then(function(d){if(d)$("csv").dataset.ok=1});
 }
+setTimeout(function(){if(!uid&&/Checking/.test($("who").textContent))txt($("who"),"Could not verify your account. Open this page from its claude.ai link while signed in.")},10000);
 if(window.claude&&claude.use)boot();else txt($("who"),"This page needs to be opened in claude.ai to collect signatures.");
 render();
 
